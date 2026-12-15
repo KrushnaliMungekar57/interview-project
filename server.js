@@ -4,11 +4,18 @@ const path = require("path");
 
 const SECRET = process.env.WEBHOOK_SECRET || "demo-secret";
 const CRM_KEY = process.env.CRM_API_KEY || "demo-crm-key";
+const ADMIN_KEY = process.env.ADMIN_KEY || "demo-admin-key";
 const STAGES = ["new", "qualified", "demo", "closed"];
 const STOP = new Set(["the","a","an","is","are","to","of","on","in","and","you","your","our","we","i","my","me","can","do","what","how","at","for","with","this","it"]);
 
 const app = express();
 app.use(express.json());
+
+// Protects admin/debug endpoints with a shared API key
+function requireAdmin(req, res, next) {
+  if (req.get("x-api-key") !== ADMIN_KEY) return res.status(401).json({ error: "invalid api key" });
+  next();
+}
 
 // ---------- In-memory storage (swap for MySQL/Postgres later) ----------
 const leads = new Map();            // phone -> lead
@@ -124,7 +131,7 @@ app.post("/mock-crm/contacts", (req, res) => {
   res.status(200).json({ status: "synced" });
 });
 app.get("/mock-crm/contacts", (req, res) => res.json([...crmContacts.values()]));
-app.post("/mock-crm/outage", (req, res) => { crmDown = Boolean(req.body.down); res.json({ crmDown }); });
+app.post("/mock-crm/outage", requireAdmin, (req, res) => { crmDown = Boolean(req.body.down); res.json({ crmDown }); });
 
 // ---------- Background worker: retry with exponential backoff ----------
 let busy = false;
@@ -148,8 +155,8 @@ async function tick() {
 }
 setInterval(tick, 200).unref();
 
-app.get("/messages", (req, res) => res.json(messages));
-app.get("/stats", (req, res) =>
+app.get("/messages", requireAdmin, (req, res) => res.json(messages));
+app.get("/stats", requireAdmin, (req, res) =>
   res.json({ processed: messages.length, queued: queue.length, failed: deadLetters.length, unique_events: seenEvents.size, leads: leads.size })
 );
 
