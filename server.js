@@ -109,7 +109,7 @@ function upsertLead(phone, text) {
 async function syncToCrm(lead) {
   const url = process.env.CRM_URL || `http://localhost:${app.locals.port}/mock-crm/contacts`;
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 3000);
+  const timer = setTimeout(() => ctrl.abort(), 8000);
   try {
     const r = await fetch(url, {
       method: "POST",
